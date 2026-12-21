@@ -1,0 +1,6 @@
+{
+  "appId": "com.customclock.app",
+  "appName": "Custom Clock",
+  "webDir": "www",
+  "android": { "backgroundColor": "#0e0e11" }
+}

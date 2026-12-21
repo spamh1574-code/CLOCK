@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Custom Clock</title>
+<meta name="claude:search" content="A multi-page clock app with bottom tabs: World Clock with a custom base time and timezone, Alarm with sound, snooze and repeat days, and a Stopwatch. Plain light and dark design similar to a phone's built-in clock app, with a compact widget view.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--bg:#f5f5f7;--card:#fff;--text:#1d1d1f;--mute:#6e6e73;--acc:#0a7cff;--line:#e2e2e7}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e0e11;--card:#1a1a1f;--text:#f2f2f5;--mute:#9a9aa3;--acc:#4da3ff;--line:#2c2c33}}
+:root[data-theme="dark"]{--bg:#0e0e11;--card:#1a1a1f;--text:#f2f2f5;--mute:#9a9aa3;--acc:#4da3ff;--line:#2c2c33}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,system-ui,"Segoe UI",Roboto,sans-serif;max-width:520px;margin:0 auto;padding:16px 16px 170px}
+h1{font-size:30px;margin:8px 0 16px}
+.page{display:none}
+label{display:block;font-size:13px;color:var(--mute);margin:10px 0 4px}
+select,input,button{font:inherit;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px;width:100%}
+button{background:var(--acc);color:#fff;border:0;font-weight:600;cursor:pointer}
+button.sec{background:var(--bg);color:var(--text);border:1px solid var(--line)}
+.row{display:flex;gap:8px}.row>*{flex:1}
+.hint{font-size:12px;color:var(--mute);margin-top:6px}
+.center{min-height:55vh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+#time{font-size:clamp(44px,14vw,76px);font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:-1px}
+#ap{font-size:.3em;margin-left:8px;letter-spacing:0}
+#tzname{color:var(--mute);margin-top:48px}#date{font-weight:600;font-size:18px;margin-top:2px}
+.al{display:flex;align-items:center;gap:10px;padding:12px 0;border-top:1px solid var(--line)}
+.al .t{font-size:28px;font-weight:600;font-variant-numeric:tabular-nums}
+.al .t small{font-size:14px;font-weight:600;margin-left:3px}
+.al .m{flex:1;color:var(--mute);font-size:13px}
+.al button{width:auto;padding:6px 10px}
+.on{accent-color:var(--acc);width:22px;height:22px}
+.days{display:flex;gap:4px;margin-top:8px}
+.days label{margin:0;flex:1;text-align:center;font-size:12px}
+.days input{display:none}
+.days span{display:block;padding:8px 0;border-radius:8px;border:1px solid var(--line);color:var(--mute)}
+.days input:checked+span{background:var(--acc);color:#fff;border-color:var(--acc)}
+#fab{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom,0px));width:60px;height:60px;border-radius:50%;padding:0;font-size:32px;line-height:1;box-shadow:0 6px 18px rgba(0,0,0,.3);display:flex;align-items:center;justify-content:center;z-index:5}
+nav{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:flex;padding-bottom:env(safe-area-inset-bottom,0px);z-index:5}
+nav button{background:none;border:0;border-radius:0;color:var(--mute);font-size:12px;font-weight:400;padding:10px 0;display:flex;flex-direction:column;align-items:center;gap:2px}
+nav button span{font-size:22px}
+nav button.act{color:var(--acc);font-weight:600}
+.sheet{display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:8;align-items:flex-end;justify-content:center}
+.sheet.show{display:flex}
+.panel{background:var(--card);width:100%;max-width:520px;border-radius:20px 20px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom,0px));max-height:90vh;overflow:auto}
+.panel h2{margin:0 0 6px;font-size:20px}
+#ring{display:none;position:fixed;inset:0;background:rgba(0,0,0,.88);z-index:9;align-items:center;justify-content:center;flex-direction:column;gap:14px;color:#fff;padding:24px;text-align:center}
+#ring.show{display:flex}#ring .big{font-size:56px;font-weight:700}#ring button{max-width:260px}
+#swt{font-size:clamp(44px,15vw,72px);font-weight:600;font-variant-numeric:tabular-nums;text-align:center;margin:60px 0 30px}
+.lap{display:flex;justify-content:space-between;padding:10px 0;border-top:1px solid var(--line);font-variant-numeric:tabular-nums}
+body.widget nav,body.widget #fab,body.widget h1{display:none!important}
+body.widget #time{font-size:clamp(56px,19vw,100px)}
+#wexit{display:none;margin-top:20px}body.widget #wexit{display:block}
+.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}
+.panel button.x{width:36px;height:36px;padding:0;border-radius:50%;background:var(--bg);color:var(--text);font-size:15px;border:1px solid var(--line)}
+.tzr{display:flex;justify-content:space-between;align-items:center;padding:12px 14px;border-radius:14px;background:var(--bg);border:1px solid var(--line);cursor:pointer}
+.tzr small{color:var(--mute);font-size:12px}.tzr span{color:var(--mute)}
+#tzbox{display:none;margin-top:8px}#tzbox.open{display:block}
+#tzl{max-height:190px;overflow:auto;margin-top:8px;border:1px solid var(--line);border-radius:12px}
+.zr{display:flex;justify-content:space-between;gap:10px;padding:12px 14px;border-top:1px solid var(--line);cursor:pointer}.zr:first-child{border-top:0}
+.zr.sel{color:var(--acc);font-weight:600}.zr span:last-child{color:var(--mute);font-variant-numeric:tabular-nums;white-space:nowrap}
+.wheels{position:relative;display:flex;gap:2px;justify-content:center;margin:14px 0 10px}
+.wheels::before{content:"";position:absolute;left:0;right:0;top:48px;height:48px;background:var(--bg);border:1px solid var(--line);border-radius:12px}
+.wheel{position:relative;flex:1;height:144px;overflow-y:scroll;scroll-snap-type:y mandatory;scrollbar-width:none;text-align:center;padding:48px 0}
+.wheel::-webkit-scrollbar{display:none}
+.wheel div{height:48px;line-height:48px;font-size:24px;color:var(--mute);scroll-snap-align:center;font-variant-numeric:tabular-nums}
+.wheel div.a{color:var(--text);font-weight:600;font-size:30px}
+.sep{position:relative;height:144px;padding-top:48px;line-height:48px;font-size:28px;font-weight:600}
+</style>
+</head>
+<body>
+
+<section class="page" id="p-clock">
+  <h1>World Clock</h1>
+  <div class="center">
+    <div id="time"><span id="hms">--:--:--</span><span id="ap"></span></div>
+    <div id="tzname"></div><div id="date"></div><div class="hint" id="mode"></div>
+  </div>
+  <button class="sec" id="wexit">Exit widget view</button>
+</section>
+
+<section class="page" id="p-alarm">
+  <h1>Alarm</h1>
+  <div id="list"></div>
+  <div class="hint" id="next"></div>
+  <div class="hint">Keep this page open for alarms to ring. Browsers only allow sound after you tap something, so tap Add or Test once.</div>
+</section>
+
+<section class="page" id="p-stopwatch">
+  <h1>Stopwatch</h1>
+  <div id="swt">00:00.00</div>
+  <div class="row"><button class="sec" id="swl">Lap</button><button id="sws">Start</button></div>
+  <div id="laps" style="margin-top:16px"></div>
+</section>
+
+<button id="fab" aria-label="Add">+</button>
+
+<nav>
+  <button id="n-alarm"><span>⏰</span>Alarm</button>
+  <button id="n-clock"><span>🌍</span>World Clock</button>
+  <button id="n-stopwatch"><span>⏱</span>Stopwatch</button>
+</nav>
+
+<div class="sheet" id="sh-time"><div class="panel">
+  <div class="top"><h2 style="margin:0">Set time</h2><button class="x" data-close aria-label="Close">✕</button></div>
+  <div class="tzr" id="tzrow"><div><small>Timezone</small><div id="tzname2"></div></div><span>▾</span></div>
+  <div id="tzbox"><input id="tzq" placeholder="Search city or region" style="margin-top:0"><div id="tzl"></div></div>
+  <div class="wheels"><div class="wheel" id="wh"></div><span class="sep">:</span><div class="wheel" id="wm"></div><span class="sep">:</span><div class="wheel" id="ws"></div><div class="wheel" id="wa" style="flex:.9"></div></div>
+  
+  
+  <label>Date</label><input type="date" id="bdate">
+  <button id="setBase" style="margin-top:14px;padding:14px">Set time</button>
+  <div class="row" style="margin-top:8px"><button class="sec" id="reset">Use real time</button><button class="sec" id="wbtn">Widget view</button></div>
+</div></div>
+
+<div class="sheet" id="sh-alarm"><div class="panel">
+  <h2>New alarm</h2>
+  <div class="row" style="margin-top:8px"><input type="time" id="atime" value="07:00"><input id="alabel" placeholder="Label"></div>
+  <div class="days" id="days"></div>
+  <div class="hint">No days selected = rings once.</div>
+  <div class="row" style="margin-top:10px"><button id="add">Add alarm</button><button class="sec" id="test">Test sound</button></div>
+  <div class="row" style="margin-top:8px"><button class="sec" data-close>Close</button></div>
+</div></div>
+
+<div id="ring"><div class="big" id="rtime"></div><div id="rlabel"></div>
+  <button id="snooze">Snooze 5 min</button><button class="sec" id="dismiss" style="background:#fff;color:#000">Dismiss</button></div>
+
+<script>
+const $=id=>document.getElementById(id);
+let S={tz:Intl.DateTimeFormat().resolvedOptions().timeZone,offset:0,baseSet:false,alarms:[]};
+try{const r=localStorage.getItem('clock-v1');if(r)S=Object.assign(S,JSON.parse(r))}catch(e){}
+function save(){try{localStorage.setItem('clock-v1',JSON.stringify(S))}catch(e){}try{scheduleNative()}catch(e){}}
+let _perm=false;
+async function scheduleNative(){
+ const LN=window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.LocalNotifications;if(!LN)return;
+ try{
+  if(!_perm){const r=await LN.requestPermissions();if(r.display!=='granted')return;_perm=true;try{await LN.createChannel({id:'alarm',name:'Alarms',importance:5,visibility:1,vibration:true})}catch(e){}}
+  const pend=await LN.getPending();if(pend.notifications.length)await LN.cancel({notifications:pend.notifications});
+  const list=[],base=nowMs();
+  S.alarms.filter(a=>a.on).forEach(a=>{let n=0;for(let d=0;d<14&&n<(a.days.length?14:1);d++){const p=parts(base+d*864e5,S.tz);if(a.days.length&&!a.days.includes(DN.indexOf(p.weekday)))continue;const e=wallToEpoch(`${p.year}-${p.month}-${p.day}T${a.time}:00`,S.tz);if(e<=base)continue;list.push({id:(a.id%1000000)*20+n,title:'\u23f0 '+(a.label||'Alarm'),body:a.time,channelId:'alarm',schedule:{at:new Date(e-S.offset),allowWhileIdle:true}});n++}});
+  if(list.length)await LN.schedule({notifications:list});
+ }catch(e){console.error(e)}}
+const nowMs=()=>Date.now()+S.offset;
+function parts(ms,tz){const f=new Intl.DateTimeFormat('en-GB',{timeZone:tz,hourCycle:'h23',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',weekday:'short'});const o={};f.formatToParts(new Date(ms)).forEach(p=>o[p.type]=p.value);return o}
+function wallToEpoch(str,tz){const m=str.match(/(\d+)-(\d+)-(\d+)T(\d+):(\d+)(?::(\d+))?/);if(!m)return null;const g=Date.UTC(+m[1],m[2]-1,+m[3],+m[4],+m[5],+(m[6]||0));let e=g;for(let i=0;i<2;i++){const p=parts(e,tz);e+=g-Date.UTC(+p.year,p.month-1,+p.day,+p.hour,+p.minute,+p.second)}return e}
+const f12=t=>{const[h,m]=t.split(':');return `${+h%12||12}:${m}<small>${+h<12?'AM':'PM'}</small>`};
+// timezones
+let zones=[];try{zones=Intl.supportedValuesOf('timeZone')}catch(e){zones=['UTC','America/New_York','Europe/London','Asia/Kolkata','Asia/Tokyo','Australia/Sydney']}
+if(!zones.includes(S.tz))zones.unshift(S.tz);if(!zones.includes('UTC'))zones.unshift('UTC');
+const tzTime=z=>{const p=parts(nowMs(),z);return `${+p.hour%12||12}:${p.minute} ${+p.hour<12?'AM':'PM'}`};
+const tzLabel=()=>{$('tzname2').textContent=S.tz.replace(/_/g,' ')};
+function drawZones(){const q=$('tzq').value.trim().toLowerCase();$('tzl').innerHTML='';zones.filter(z=>z.toLowerCase().replace(/_/g,' ').includes(q)).slice(0,80).forEach(z=>{const d=document.createElement('div');d.className='zr'+(z===S.tz?' sel':'');const a=document.createElement('span');a.textContent=z.replace(/_/g,' ');const b=document.createElement('span');b.textContent=tzTime(z);d.append(a,b);d.onclick=()=>{S.tz=z;save();$('tzbox').classList.remove('open');render();syncWheels()};$('tzl').appendChild(d)})}
+$('tzrow').onclick=()=>{$('tzbox').classList.toggle('open');drawZones()};$('tzq').oninput=drawZones;
+const WH=48;
+function mark(el){const i=Math.min(el.children.length-1,Math.round(el.scrollTop/WH));[...el.children].forEach((c,j)=>c.classList.toggle('a',j===i))}
+function mk(id,items){const el=$(id);el.innerHTML=items.map(t=>`<div>${t}</div>`).join('');el.onscroll=()=>{clearTimeout(el._t);el._t=setTimeout(()=>mark(el),40)}}
+const gv=id=>Math.min($(id).children.length-1,Math.max(0,Math.round($(id).scrollTop/WH)));
+const sv=(id,i)=>{const el=$(id);el.scrollTop=i*WH;mark(el)};
+const pad2=n=>String(n).padStart(2,'0');
+mk('wh',Array.from({length:12},(_,i)=>i+1));mk('wm',Array.from({length:60},(_,i)=>pad2(i)));mk('ws',Array.from({length:60},(_,i)=>pad2(i)));mk('wa',['AM','PM']);
+function syncWheels(){const p=parts(nowMs(),S.tz);sv('wh',(+p.hour%12||12)-1);sv('wm',+p.minute);sv('ws',+p.second);sv('wa',+p.hour<12?0:1);$('bdate').value=`${p.year}-${p.month}-${p.day}`;tzLabel()}
+
+$('setBase').onclick=()=>{const d=$('bdate').value;if(!d)return;const h24=((gv('wh')+1)%12)+(gv('wa')?12:0);const e=wallToEpoch(`${d}T${pad2(h24)}:${pad2(gv('wm'))}:${pad2(gv('ws'))}`,S.tz);if(e==null)return;S.offset=e-Date.now();S.baseSet=true;fired={};save();render();closeSheets()};
+$('reset').onclick=()=>{S.offset=0;S.baseSet=false;save();render();closeSheets()};
+// sheets
+const closeSheets=()=>document.querySelectorAll('.sheet').forEach(s=>s.classList.remove('show'));
+document.querySelectorAll('.sheet').forEach(s=>s.onclick=e=>{if(e.target===s)closeSheets()});
+document.querySelectorAll('[data-close]').forEach(b=>b.onclick=closeSheets);
+// pages
+let page='clock';
+function go(p){page=p;['clock','alarm','stopwatch'].forEach(n=>{$('p-'+n).style.display=n===p?'block':'none';$('n-'+n).classList.toggle('act',n===p)});$('fab').style.display=p==='stopwatch'?'none':'flex'}
+function route(){const h=location.hash.slice(1);closeSheets();document.body.classList.toggle('widget',h==='widget');go(h==='widget'?'clock':['alarm','stopwatch'].includes(h)?h:'clock')}
+['alarm','clock','stopwatch'].forEach(n=>$('n-'+n).onclick=()=>{location.hash=n});
+window.onhashchange=route;
+$('fab').onclick=()=>{const t=page!=='alarm';$(t?'sh-time':'sh-alarm').classList.add('show');if(t){$('tzbox').classList.remove('open');syncWheels()}};
+$('wbtn').onclick=()=>{location.hash='widget'};$('wexit').onclick=()=>{location.hash='clock'};
+// alarms
+const DN=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+$('days').innerHTML=DN.map((d,i)=>`<label><input type="checkbox" value="${i}"><span>${d[0]}</span></label>`).join('');
+let ctx=null,beepTimer=null,current=null,fired={};
+function unlock(){try{ctx=ctx||new (window.AudioContext||window.webkitAudioContext)();if(ctx.state==='suspended')ctx.resume()}catch(e){}}
+function beep(){if(!ctx)return;[0,.25,.5].forEach(d=>{const o=ctx.createOscillator(),g=ctx.createGain();o.type='square';o.frequency.value=880;g.gain.value=.15;o.connect(g);g.connect(ctx.destination);const t=ctx.currentTime+d;o.start(t);o.stop(t+.15)})}
+function startRing(a){unlock();$('rtime').innerHTML=f12(a.time);$('rlabel').textContent=a.label||'Alarm';$('ring').classList.add('show');current=a;beep();clearInterval(beepTimer);beepTimer=setInterval(beep,1200);try{navigator.vibrate&&navigator.vibrate([400,200,400])}catch(e){}}
+function stopRing(){clearInterval(beepTimer);$('ring').classList.remove('show')}
+$('test').onclick=()=>{unlock();beep()};
+$('dismiss').onclick=()=>{stopRing();if(current&&!current.days.length){current.on=false;save();renderList()}};
+$('snooze').onclick=()=>{stopRing();const p=parts(nowMs()+300000,S.tz);S.alarms.push({id:Date.now(),time:p.hour+':'+p.minute,label:(current?.label||'Alarm')+' (snooze)',days:[],on:true});if(current&&!current.days.length)current.on=false;save();renderList()};
+$('add').onclick=()=>{unlock();const days=[...document.querySelectorAll('#days input:checked')].map(i=>+i.value);S.alarms.push({id:Date.now(),time:$('atime').value,label:$('alabel').value,days,on:true});$('alabel').value='';save();renderList();closeSheets()};
+function renderList(){const L=$('list');L.innerHTML=S.alarms.length?'':'<div class="hint">No alarms yet. Tap + to add one.</div>';S.alarms.sort((a,b)=>a.time.localeCompare(b.time)).forEach(a=>{const d=document.createElement('div');d.className='al';d.innerHTML=`<input type="checkbox" class="on" ${a.on?'checked':''}><div class="t">${f12(a.time)}</div><div class="m"></div><button class="sec">Delete</button>`;d.querySelector('.m').textContent=(a.label||'Alarm')+' · '+(a.days.length?a.days.map(i=>DN[i]).join(' '):'Once');d.querySelector('input').onchange=e=>{a.on=e.target.checked;save();renderList()};d.querySelector('button').onclick=()=>{S.alarms=S.alarms.filter(x=>x!==a);save();renderList()};L.appendChild(d)});const act=S.alarms.filter(a=>a.on);$('next').textContent=act.length?act.length+' alarm(s) on':''}
+// clock render
+function render(){const p=parts(nowMs(),S.tz);$('hms').textContent=`${+p.hour%12||12}:${p.minute}:${p.second}`;$('ap').textContent=+p.hour<12?'AM':'PM';$('date').textContent=`${p.weekday}, ${p.day}/${p.month}/${p.year}`;$('tzname').textContent=S.tz;$('mode').textContent=S.baseSet?'Running from your custom base time':'Showing real time';
+  const hm=p.hour+':'+p.minute,wd=DN.indexOf(p.weekday),key=hm+p.day;
+  if(p.second<2&&!$('ring').classList.contains('show')){S.alarms.forEach(a=>{if(a.on&&a.time===hm&&(!a.days.length||a.days.includes(wd))&&fired[a.id]!==key){fired[a.id]=key;startRing(a)}})}}
+// stopwatch
+let sw={run:false,start:0,acc:0,laps:[]};
+const swMs=()=>sw.acc+(sw.run?performance.now()-sw.start:0);
+const fmt=ms=>{const c=Math.floor(ms/10)%100,s=Math.floor(ms/1000)%60,m=Math.floor(ms/60000);return String(m).padStart(2,'0')+':'+String(s).padStart(2,'0')+'.'+String(c).padStart(2,'0')};
+$('sws').onclick=()=>{if(sw.run){sw.acc=swMs();sw.run=false}else{sw.start=performance.now();sw.run=true}$('sws').textContent=sw.run?'Stop':'Start';$('swl').textContent=sw.run?'Lap':'Reset'};
+$('swl').onclick=()=>{if(sw.run){sw.laps.unshift(swMs())}else{sw={run:false,start:0,acc:0,laps:[]}}drawLaps()};
+function drawLaps(){$('laps').innerHTML=sw.laps.map((l,i)=>`<div class="lap"><span>Lap ${sw.laps.length-i}</span><span>${fmt(l)}</span></div>`).join('')}
+setInterval(()=>{render();$('swt').textContent=fmt(swMs())},50);
+renderList();route();render();scheduleNative();
+</script>
+</body>
+</html>
